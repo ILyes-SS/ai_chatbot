@@ -28,3 +28,16 @@ export async function getAuthSession() {
 
   return session;
 }
+
+/**
+ * Returns the current user's id, starting a guest session if there is none.
+ * Only call from server actions: it may set the session cookie.
+ */
+export async function getOrCreateUserId(): Promise<string> {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (session) return session.user.id;
+
+  const guest = await auth.api.signInAnonymous({ headers: requestHeaders });
+  return guest.user.id;
+}

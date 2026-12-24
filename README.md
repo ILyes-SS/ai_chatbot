@@ -12,6 +12,7 @@ A powerful, modern AI chatbot platform built with Next.js 16, React 19, and the 
 - **Rich Chat Experience**: 
   - Markdown, code syntax highlighting, and math equation rendering (via `streamdown`).
 
+- **Guest Access**: Visitors can chat without an account (20 messages per day). Their chats move to their account when they sign in.
 - **Authentication**: Secure user authentication powered by `better-auth` with Redis storage support. Supports Google and GitHub OAuth, plus email verification via Nodemailer.
 - **Optimistic UI**: Snappy, responsive interface with optimistic updates for chat renaming and deletions.
 - **Modern UI/UX**: Built with Tailwind CSS v4, Framer Motion, and Radix UI primitives for a beautiful, accessible, and mobile-responsive design.

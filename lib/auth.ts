@@ -1,5 +1,7 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { nextCookies } from "better-auth/next-js";
+import { anonymous } from "better-auth/plugins";
 import { redisStorage } from "@better-auth/redis-storage";
 import { clientPromise } from "./db";
 import { sendEmail } from "./email";
@@ -50,6 +52,24 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },
   },
+
+  plugins: [
+    // Guests are real users flagged `isAnonymous`, so chats and projects work for them unchanged.
+    anonymous({
+      generateName: () => "Guest",
+      // When a guest signs in or signs up, their chats and projects move to the account.
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        const from = { userId: anonymousUser.user.id };
+        const to = { $set: { userId: newUser.user.id } };
+        await Promise.all([
+          db.collection("conversation").updateMany(from, to),
+          db.collection("project").updateMany(from, to),
+        ]);
+      },
+    }),
+    // Must stay last: lets server actions set the session cookie.
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

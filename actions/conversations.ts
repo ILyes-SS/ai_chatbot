@@ -2,7 +2,7 @@
 
 import { ObjectId, type WithId, type Document } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { getDb, getAuthSession } from "@/lib/db-helpers";
+import { getDb, getAuthSession, getOrCreateUserId } from "@/lib/db-helpers";
 import {
   createConversationSchema,
   updateConversationSchema,
@@ -37,18 +37,19 @@ function serialize(doc: WithId<Document>): Conversation {
 // ---------------------------------------------------------------------------
 export async function createConversation(data: CreateConversationData) {
   try {
-    const session = await getAuthSession();
     const parsed = createConversationSchema.safeParse(data);
 
     if (!parsed.success) {
       return { success: false as const, error: parsed.error.issues[0].message };
     }
 
+    const userId = await getOrCreateUserId();
+
     const db = await getDb();
     const now = new Date();
 
     const doc = {
-      userId: session.user.id,
+      userId,
       title: parsed.data.title,
       projectId: parsed.data.projectId
         ? new ObjectId(parsed.data.projectId)
