@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
 import { useConversations } from "@/app/stores/conversations-store";
 import { Button } from "@/components/ui/button";
@@ -29,44 +28,11 @@ export default function Home() {
     };
 
 
-  // Handle redirect in a useEffect to avoid SSR crash
-  useEffect(() => {
-    if (!isPending && !session) {
-      router.push("/sign-in");
-    }
-  }, [isPending, session, router]);
   if (isPending) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface p-4">
         <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl flex justify-center">
           <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-white border-t-transparent" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!session) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface p-4">
-        <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl">
-          <h1 className="text-2xl font-bold text-on-surface">AI Chatbot</h1>
-          <p className="mt-2 text-sm text-on-surface-variant">
-            Sign in to get started
-          </p>
-          <div className="mt-6 flex gap-3">
-            <Link
-              href="/sign-in"
-              className="flex-1 text-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200 transition"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/sign-up"
-              className="flex-1 text-center rounded-lg border border-transparent bg-surface-container px-4 py-2.5 text-sm font-medium text-on-surface hover:bg-surface-container-high transition"
-            >
-              Sign up
-            </Link>
-          </div>
         </div>
       </div>
     );
@@ -81,7 +47,7 @@ export default function Home() {
         </div>
         <div className="flex items-center gap-2 ">
           <p className="text-xl max-sm:text-lg  text-on-surface-variant">
-           Good Morning, <span className="text-3xl font-carattere max-sm:text-xl font-bold text-on-surface-variant">{session.user.name.split('@')[0]}</span>
+           Good Morning, <span className="text-3xl font-carattere max-sm:text-xl font-bold text-on-surface-variant">{session?.user.name.split('@')[0] ?? "Guest"}</span>
           </p>
         </div>
         <div className="flex items-center gap-2 mt-2 mb-3">

@@ -232,7 +232,7 @@ export default function Sidebar() {
       </nav>
 
       {/* ── Bottom: user avatar ── */}
-      {session?.user ? (
+      {session?.user && !session.user.isAnonymous ? (
         <div className="flex items-center gap-2.5 p-3 pb-4 border-t border-transparent shrink-0 overflow-hidden whitespace-nowrap">
           <div
             className="shrink-0 flex items-center justify-center w-9 h-9 rounded-full bg-surface-container text-on-surface text-sm font-semibold overflow-hidden"
@@ -286,7 +286,7 @@ export default function Sidebar() {
                 Sign in
               </span>
               <span className="text-[11px] text-on-surface-variant overflow-hidden text-ellipsis">
-                Create an account to use all features
+                Save your chats
               </span>
             </div>
           )}
