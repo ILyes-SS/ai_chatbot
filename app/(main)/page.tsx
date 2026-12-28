@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useBoot } from "@/app/stores/boot";
 import { useConversations } from "@/app/stores/conversations-store";
 import Logo from "../components/Logo";
+import Sea from "../components/Sea";
 
 export default function Home() {
   const router = useRouter();
@@ -16,7 +17,8 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4 pt-16 md:pt-4">
+    <div className="min-h-screen flex flex-col items-center bg-surface">
+      <div className="relative z-10 flex-1 flex items-center justify-center w-full p-4 pt-16 md:pt-4">
       <div className="w-full sm:w-[80%] md:w-[60%] flex flex-col gap-1  p-4 sm:p-8 ">
         <div className="flex items-center justify-start gap-2">
           <Logo size={60}/>
@@ -53,6 +55,8 @@ export default function Home() {
           New Chat
         </button>
       </div>
+      </div>
+      <Sea className="relative w-full shrink-0 h-[44vh]" />
     </div>
   );
 }

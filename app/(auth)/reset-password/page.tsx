@@ -27,7 +27,7 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <div className="max-h-screen flex items-center justify-center bg-surface p-4">
+      <div className="max-h-screen flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl">
           <h1 className="text-2xl font-bold text-on-surface">Invalid link</h1>
           <p className="mt-2 text-sm text-on-surface-variant">
@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface p-4">
+      <div className="min-h-screen flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl">
           <h1 className="text-2xl font-bold text-on-surface">Password reset</h1>
           <div className="mt-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-sm text-emerald-400">
@@ -81,7 +81,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4">
+    <div className="min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl">
         <h1 className="text-2xl font-bold text-on-surface">Reset password</h1>
         <p className="mt-2 text-sm text-on-surface-variant">Enter your new password below</p>

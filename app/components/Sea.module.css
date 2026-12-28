@@ -1,0 +1,29 @@
+/* Every moving part is its own layer and only its transform changes, so the browser can animate the scene cheaply. */
+/* --u scales the whole scene. The sky may reach above the box, behind the page. */
+.sea { overflow-x: clip; pointer-events: none; --u: min(0.3px + 0.075vw, 0.115vh, 1.4px); }
+.sea > * { position: absolute; }
+
+.sun { width: calc(190 * var(--u)); right: 9%; bottom: calc(250 * var(--u)); animation: rise 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.cloud { width: calc(170 * var(--u)); bottom: calc(330 * var(--u)); left: 0; animation: drift 95s linear infinite; }
+.cloud + .cloud { width: calc(110 * var(--u)); bottom: calc(275 * var(--u)); animation-duration: 140s; animation-delay: -88s; }
+.gulls { width: calc(150 * var(--u)); left: 40%; bottom: calc(275 * var(--u)); animation: glide 16s ease-in-out infinite alternate; }
+.lighthouse { width: calc(400 * var(--u)); left: 4%; bottom: calc(118 * var(--u)); }
+
+.wave { left: 0; bottom: 0; width: calc(100% + var(--w)); height: var(--h); background: repeat-x 0 0 / var(--w) auto; animation: flow var(--t) linear infinite; will-change: transform; }
+.back { --w: calc(480 * var(--u)); --h: calc(160 * var(--u)); --t: 26s; background-image: url(/art/wave-back.svg); }
+.mid { --w: calc(600 * var(--u)); --h: calc(118 * var(--u)); --t: 19s; background-image: url(/art/wave-mid.svg); }
+.front { --w: calc(720 * var(--u)); --h: calc(74 * var(--u)); --t: 13s; background-image: url(/art/wave-front.svg); }
+
+.boat { width: calc(250 * var(--u)); right: 24%; bottom: calc(48 * var(--u)); animation: sail 30s ease-in-out infinite alternate; }
+.boat img { display: block; width: 100%; transform-origin: 50% 90%; animation: rock 4.5s ease-in-out infinite alternate; }
+
+@keyframes flow { from { transform: translateX(calc(-1 * var(--w))); } }
+@keyframes drift { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes glide { from { transform: translate(-20px, 8px); } to { transform: translate(60px, -10px); } }
+@keyframes rise { from { transform: translateY(70%); opacity: 0; } }
+@keyframes sail { from { transform: translateX(22%); } to { transform: translateX(-22%); } }
+@keyframes rock { from { transform: translateY(5px) rotate(-3deg); } to { transform: translateY(-5px) rotate(3.5deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sea *, .sea { animation: none !important; }
+}
