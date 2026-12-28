@@ -1,42 +1,19 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
+import { useBoot } from "@/app/stores/boot";
 import { useConversations } from "@/app/stores/conversations-store";
-import { Button } from "@/components/ui/button";
 import Logo from "../components/Logo";
 
 export default function Home() {
   const router = useRouter();
   const { optimisticAddConversation } = useConversations();
-  const [isCreating, setIsCreating] = useState(false);   
-  const { data: session, isPending } = useSession();
+  const { boot } = useBoot();
 
 
-  const handleNewChat = async () => {
-      if (isCreating) return;
-      setIsCreating(true);
-      try {
-        const realId = await optimisticAddConversation({ title: "New Chat" });
-        if (realId) {
-          router.push(`/chats/${realId}`);
-        }
-      } finally {
-        setIsCreating(false);
-      }
-    };
-
-
-  if (isPending) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface p-4">
-        <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl flex justify-center">
-          <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-white border-t-transparent" />
-        </div>
-      </div>
-    );
-  }
+  const handleNewChat = () => {
+    router.push(`/chats/${optimisticAddConversation({ title: "New Chat" })}`);
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-surface p-4 pt-16 md:pt-4">
@@ -47,7 +24,7 @@ export default function Home() {
         </div>
         <div className="flex items-center gap-2 ">
           <p className="text-xl max-sm:text-lg  text-on-surface-variant">
-           Good Morning, <span className="text-3xl font-carattere max-sm:text-xl font-bold text-on-surface-variant">{session?.user.name.split('@')[0] ?? "Guest"}</span>
+           Good Morning, <span className="text-3xl font-carattere max-sm:text-xl font-bold text-on-surface-variant">{boot ? (boot.user?.name.split('@')[0] ?? "Guest") : "\u00a0"}</span>
           </p>
         </div>
         <div className="flex items-center gap-2 mt-2 mb-3">
@@ -57,7 +34,6 @@ export default function Home() {
         </div>
         <button
           onClick={handleNewChat}
-          disabled={isCreating}
           className="flex justify-center items-center gap-2.5 w-full px-4 py-3 rounded-full bg-primary text-primary-foreground text-sm font-semibold cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
           title="New Chat"
         >

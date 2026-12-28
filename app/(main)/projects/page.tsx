@@ -1,14 +1,8 @@
 import React from "react";
-import { getProjects } from "@/actions/projects";
 import CreateProjectButton from "./CreateProjectButton";
 import ProjectList from "./ProjectList";
-import type { Project } from "@/types";
 
-export default async function ProjectsPage() {
-  const result = await getProjects();
-  const projects: Project[] = result.success && result.data ? result.data : [];
-
-
+export default function ProjectsPage() {
   return (
     <div className="min-h-screen bg-surface p-8 pt-16 md:pt-8 md:p-12 lg:px-24 w-full">
       <div className="max-w-5xl mx-auto">
@@ -18,7 +12,7 @@ export default async function ProjectsPage() {
           <CreateProjectButton />
         </div>
 
-        <ProjectList initialProjects={projects} />
+        <ProjectList />
       </div>
     </div>
   );

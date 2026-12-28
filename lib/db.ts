@@ -31,4 +31,11 @@ if (process.env.NODE_ENV === "development") {
 
 const db: Db = client.db("ai_chatbot");
 
-export { clientPromise };
+// Every list is "mine, newest first". Creating an index that exists is a no-op.
+for (const name of ["conversation", "project"]) {
+  clientPromise
+    .then(() => db.collection(name).createIndex({ userId: 1, updatedAt: -1 }))
+    .catch((e) => console.error(`Failed to index ${name}`, e));
+}
+
+export { client, clientPromise, db };

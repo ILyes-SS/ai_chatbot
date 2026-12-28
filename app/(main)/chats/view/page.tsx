@@ -1,9 +1,9 @@
 "use client";
 
-import { use, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage, type FileUIPart } from "ai";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { MessageSquare, Loader2, PaperclipIcon, ChevronDown, BrainIcon, GlobeIcon, RefreshCcw, Copy, Check } from "lucide-react";
 import {
   ModelSelector,
@@ -26,7 +26,6 @@ import {
 import {
   Message,
   MessageContent,
-  MessageResponse,
   MessageActions,
   MessageAction,
 } from "@/components/ai-elements/message";
@@ -67,13 +66,26 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { getConversationById } from "@/actions/conversations";
+import { takeChat, useBoot } from "@/app/stores/boot";
+import { useConversations } from "@/app/stores/conversations-store";
 import { useProjects } from "@/app/stores/projects-store";
 import ChatHeader from "@/app/components/ChatHeader";
 import { useToast } from "@/app/stores/toast";
 import type { Conversation as ConversationType, SourceItem } from "@/types";
 
 import { usePromptInputAttachments } from "@/components/ai-elements/prompt-input";
+
+// The markdown renderer is most of this page's code, so it loads after the page is usable.
+const loadMarkdown = () => import("@/components/ai-elements/message-response");
+const Markdown = lazy(loadMarkdown);
+
+function MessageResponse({ children }: { children: string }) {
+  return (
+    <Suspense fallback={<div className="whitespace-pre-wrap">{children}</div>}>
+      <Markdown>{children}</Markdown>
+    </Suspense>
+  );
+}
 
 function AttachmentsDisplay() {
   const { files, remove } = usePromptInputAttachments();
@@ -119,10 +131,18 @@ function CopyButton({ text }: { text: string }) {
     "What are some good productivity tips?",
   ];
 
-export default function ChatPage({ params }: { params: Promise<{ chatId: string }> }) {
-  const unwrappedParams = use(params);
-  const chatId = unwrappedParams.chatId;
-  const router = useRouter();
+/** Chats that got a message in this tab, so they must be loaded when reopened. */
+const openedChats = new Set<string>();
+
+/** Serves every /chats/<id> address (see the rewrites in next.config.ts). */
+export default function ChatPage() {
+  const chatId = usePathname().split("/").pop() ?? "";
+  return <Chat key={chatId} chatId={chatId} />;
+}
+
+function Chat({ chatId }: { chatId: string }) {
+  const { refresh } = useBoot();
+  const { conversations, whenCreated } = useConversations();
 
   const [model, setModel] = useState("gemini-2.5-flash-lite");
   const [selectorOpen, setSelectorOpen] = useState(false);
@@ -133,7 +153,7 @@ export default function ChatPage({ params }: { params: Promise<{ chatId: string 
   const { messages, setMessages, status, sendMessage, regenerate } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
     onFinish: () => {
-      router.refresh();
+      refresh();
     },
     onError: (error) => {
       if (error.message?.toLowerCase().includes("quota") || error.message?.includes("429")) {
@@ -145,34 +165,34 @@ export default function ChatPage({ params }: { params: Promise<{ chatId: string 
   });
 
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [conversation, setConversation] = useState<ConversationType | null>(null);
+  // A chat created in this tab is empty, so there is nothing to load.
+  const isNew = whenCreated(chatId) !== undefined && !openedChats.has(chatId);
+  const [loading, setLoading] = useState(!isNew);
+  const [loadedConversation, setLoadedConversation] = useState<ConversationType | null>(null);
+  const conversation = conversations.find((c) => c._id === chatId) ?? loadedConversation;
   const { projects } = useProjects();
 
   useEffect(() => {
-    async function loadChat() {
-      if (chatId === "new" || !chatId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const chatRes = await getConversationById(chatId);
-        
-        if (chatRes.success && chatRes.data) {
-          setConversation(chatRes.data);
-          if (chatRes.data.messages) {
-            // Type casting since we trust the database schema matches the expected format
-            setMessages(chatRes.data.messages as UIMessage[]);
-          }
-        }
-      } catch (e) {
-        console.error("Failed to load conversation:", e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadChat();
-  }, [chatId, setMessages]);
+    void loadMarkdown();
+  }, []);
+
+  useEffect(() => {
+    if (!loading) return;
+    let active = true;
+    // A chat created in this tab may still be on its way to the server.
+    Promise.resolve(whenCreated(chatId))
+      .then(() => takeChat(chatId))
+      .then((chat) => {
+        if (!active || !chat) return;
+        setLoadedConversation(chat);
+        setMessages(chat.messages ?? []);
+      })
+      .catch((e) => console.error("Failed to load conversation:", e))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [chatId, loading, setMessages, whenCreated]);
 
   const handleSubmit = async (message: PromptInputMessage) => {
     if (message.text.trim() || message.files?.length > 0) {
@@ -205,6 +225,8 @@ export default function ChatPage({ params }: { params: Promise<{ chatId: string 
         ? projects.find((p) => p._id === conversation.projectId) 
         : null;
 
+      openedChats.add(chatId);
+      await whenCreated(chatId);
       sendMessage({
         text: message.text || "",
         files: validFiles as FileUIPart[],

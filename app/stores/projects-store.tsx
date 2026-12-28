@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import {
   createProject as serverCreateProject,
   updateProject as serverUpdateProject,
@@ -63,6 +63,14 @@ interface ProjectsProviderProps {
 export function ProjectsProvider({ initialProjects, children }: ProjectsProviderProps) {
   const [projects, setProjects] = useState<ProjectItem[]>(() => sortProjects(initialProjects));
   const { showToast } = useToast();
+
+  // Merge in server data when it arrives, keeping projects it does not list yet.
+  useEffect(() => {
+    setProjects((prev) => {
+      const freshIds = new Set(initialProjects.map((p) => p._id));
+      return sortProjects([...prev.filter((p) => !freshIds.has(p._id)), ...initialProjects]);
+    });
+  }, [initialProjects]);
 
   const projectsRef = useRef(projects);
   projectsRef.current = projects;

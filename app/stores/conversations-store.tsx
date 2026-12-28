@@ -19,15 +19,28 @@ export interface ConversationItem {
   projectId?: string | null;
   updatedAt: string | null;
   createdAt?: string | null;
-  /** Marks a conversation as being optimistically added (not yet confirmed by server) */
-  _optimistic?: boolean;
 }
 
 interface ConversationsContextValue {
   conversations: ConversationItem[];
-  optimisticAddConversation: (data: CreateConversationData) => Promise<string | null>;
+  /** Adds the chat at once and returns its id. The server is told in the background. */
+  optimisticAddConversation: (data: Omit<CreateConversationData, "id">) => string;
+  /** For a chat created in this tab: settles once the server has stored it. */
+  whenCreated: (id: string) => Promise<void> | undefined;
   optimisticUpdateConversation: (id: string, data: UpdateConversationData, options?: { overwriteMessages?: boolean }) => void;
   optimisticDeleteConversation: (id: string) => void;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+/** Same shape as a MongoDB ObjectId: 4 bytes of time, 8 random bytes. */
+function newObjectId() {
+  const random = crypto.getRandomValues(new Uint8Array(8));
+  return (
+    Math.floor(Date.now() / 1000).toString(16).padStart(8, "0") +
+    Array.from(random, (b) => b.toString(16).padStart(2, "0")).join("")
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -72,28 +85,16 @@ export function ConversationsProvider({ initialConversations, children }: Conver
   const deletedIds = useRef<Set<string>>(new Set());
   const pendingUpdates = useRef<Map<string, Partial<ConversationItem>>>(new Map());
 
-  // Sync with server data on router.refresh() 
-  // We merge optimistic items with fresh server items.
+  // Merge in server data when it arrives. Chats the server list does not have yet
+  // (just created in this tab) are kept.
   React.useEffect(() => {
     setConversations((prev) => {
-      const optimisticIds = new Set(prev.filter(c => c._optimistic).map(c => c._id));
-      
-      // Filter out items that are currently pending deletion
-      let freshItems = initialConversations.filter(
-        c => !optimisticIds.has(c._id) && !deletedIds.current.has(c._id)
-      );
-
-      // Apply any pending updates to the fresh items so they don't revert to stale server state
-      if (pendingUpdates.current.size > 0) {
-        freshItems = freshItems.map(c => {
-          const updates = pendingUpdates.current.get(c._id);
-          return updates ? { ...c, ...updates } : c;
-        });
-      }
-
-      const optimisticItems = prev.filter(c => c._optimistic);
-      
-      return sortConversations([...optimisticItems, ...freshItems]);
+      const fresh = initialConversations
+        .filter((c) => !deletedIds.current.has(c._id))
+        // Pending edits win, so they don't flip back to stale server state
+        .map((c) => ({ ...c, ...pendingUpdates.current.get(c._id) }));
+      const freshIds = new Set(fresh.map((c) => c._id));
+      return sortConversations([...prev.filter((c) => !freshIds.has(c._id)), ...fresh]);
     });
   }, [initialConversations]);
 
@@ -102,52 +103,35 @@ export function ConversationsProvider({ initialConversations, children }: Conver
   conversationsRef.current = conversations;
 
   // ── Create ──────────────────────────────────────────────────────────────
+  const creations = useRef<Map<string, Promise<void>>>(new Map());
+
   const optimisticAddConversation = useCallback(
-    async (data: CreateConversationData): Promise<string | null> => {
-      const tempId = `temp-${Date.now()}`;
+    (data: Omit<CreateConversationData, "id">): string => {
+      const id = newObjectId();
       const now = new Date().toISOString();
-      const optimisticConv: ConversationItem = {
-        _id: tempId,
-        title: data.title,
-        pinned: false,
-        projectId: data.projectId ?? null,
-        updatedAt: now,
-        createdAt: now,
-        _optimistic: true,
-      };
+      setConversations((prev) =>
+        sortConversations([
+          { _id: id, title: data.title, pinned: false, projectId: data.projectId ?? null, updatedAt: now, createdAt: now },
+          ...prev,
+        ]),
+      );
 
-      // Optimistic: add immediately
-      setConversations((prev) => sortConversations([optimisticConv, ...prev]));
-
-      try {
-        const result = await serverCreateConversation(data);
-        if (result.success && result.data) {
-          const realId = result.data._id;
-          // Replace temp with real
-          setConversations((prev) =>
-            sortConversations(
-              prev.map((c) =>
-                c._id === tempId
-                  ? { ...optimisticConv, _id: realId, _optimistic: false }
-                  : c,
-              ),
-            ),
-          );
-          return realId;
-        } else {
-          // Rollback
-          setConversations((prev) => prev.filter((c) => c._id !== tempId));
-          showToast(result.error || "Failed to create conversation", "error");
-          return null;
-        }
-      } catch {
-        setConversations((prev) => prev.filter((c) => c._id !== tempId));
-        showToast("Failed to create conversation", "error");
-        return null;
-      }
+      creations.current.set(
+        id,
+        serverCreateConversation({ ...data, id })
+          .catch(() => ({ success: false as const, error: "Failed to create conversation" }))
+          .then((result) => {
+            if (result.success) return;
+            setConversations((prev) => prev.filter((c) => c._id !== id));
+            showToast(result.error || "Failed to create conversation", "error");
+          }),
+      );
+      return id;
     },
     [showToast],
   );
+
+  const whenCreated = useCallback((id: string) => creations.current.get(id), []);
 
   // ── Update ──────────────────────────────────────────────────────────────
   const optimisticUpdateConversation = useCallback(
@@ -219,6 +203,7 @@ export function ConversationsProvider({ initialConversations, children }: Conver
       value={{
         conversations,
         optimisticAddConversation,
+        whenCreated,
         optimisticUpdateConversation,
         optimisticDeleteConversation,
       }}

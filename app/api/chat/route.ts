@@ -1,4 +1,4 @@
-import { streamText, generateText, type UIMessage, type UIMessagePart, convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { streamText, generateText, type UIMessage, convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { updateConversation, getConversationById } from "@/actions/conversations";
 import { createGoogleGenerativeAI, google } from "@ai-sdk/google";
 import type { SourceItem } from "@/types";
@@ -64,6 +64,20 @@ export async function POST(req: Request) {
     ? `You are a helpful AI assistant. The user has provided the following project context for this conversation:\n\n<project_context>\n${projectContext}\n</project_context>\n\nPlease keep this context in mind when answering questions or generating code.`
     : "You are a helpful AI assistant.";
 
+  // Written while the reply streams, so the reply does not have to wait for it.
+  const firstText = messages.length === 1
+    ? messages[0].parts?.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim()
+    : "";
+  const titlePromise = firstText
+    ? generateText({
+        model: gateway(modelToUse),
+        prompt: `Generate a short, concise title (max 5 words) summarizing this chat prompt. Do not use quotes, punctuation at the end, or any prefixes. Prompt: "${firstText}"`,
+      }).then((r) => r.text.trim() || undefined, (e) => {
+        console.error("Failed to generate title", e);
+        return undefined;
+      })
+    : undefined;
+
   const result = streamText({
     model: gateway(modelToUse),
     messages: await convertToModelMessages(normalizedMessages),
@@ -72,8 +86,6 @@ export async function POST(req: Request) {
     providerOptions,
     onFinish: async (event) => {
       const lastUserMessage = messages[messages.length - 1];
-      console.log("event");
-      console.dir(event, {depth: null});
 
       try {
         const providerMeta = event.providerMetadata as Record<string, Record<string, unknown>> | undefined;
@@ -89,9 +101,6 @@ export async function POST(req: Request) {
             sources: (event.sources ?? []) as SourceItem[]
           }
         };
-
-        // console.log("modelMessage");
-        // console.dir(modelMessage, {depth: null});
 
         const existingConv = await getConversationById(chatId);
         let mergedMessages: UIMessage[] = [lastUserMessage, modelMessage];
@@ -111,23 +120,7 @@ export async function POST(req: Request) {
             mergedMessages = [...existingMessages, lastUserMessage, modelMessage];
             
             if (existingMessages.length === 0 && existingConv.data.title === "New Chat") {
-              try {
-                let textContent = "";
-                if (lastUserMessage.parts) {
-                  textContent = lastUserMessage.parts.filter((p): p is { type: 'text'; text: string } => p.type === 'text').map((p) => p.text).join(" ");
-                }
-                console.log("Generating title for prompt: ", textContent);
-                if (textContent) {
-                  const titleResult = await generateText({
-                    model: gateway(modelToUse),
-                    prompt: `Generate a short, concise title (max 5 words) summarizing this chat prompt. Do not use quotes, punctuation at the end, or any prefixes. Prompt: "${textContent}"`
-                  });
-                  newTitle = titleResult.text.trim();
-                  console.log("Generated Title:", newTitle);
-                }
-              } catch (e) {
-                console.error("Failed to generate title", e);
-              }
+              newTitle = await titlePromise;
             }
           }
         }
