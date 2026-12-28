@@ -45,6 +45,7 @@ export default function ProjectList() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 w-full lg:max-w-3xl">
         {filteredProjects.length === 0 ? boot && (
           <div className="col-span-1 md:col-span-2 border border-transparent border-dashed rounded-xl p-12 text-center flex flex-col items-center justify-center bg-surface-container-lowest/50">
+            {!searchQuery.trim() && <img src="/art/chart.svg" alt="" width={224} height={144} className="mb-5" />}
             <h3 className="text-sm font-medium text-on-surface mb-1">
               {searchQuery.trim() ? "No results found" : "No projects found"}
             </h3>

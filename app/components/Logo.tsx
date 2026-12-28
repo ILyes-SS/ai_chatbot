@@ -1,8 +1,8 @@
-import React from 'react'
+import { cn } from '@/lib/utils'
 
-const Logo = ({size=40}:{size?:number}) => {
+const Logo = ({size=40, className}:{size?:number; className?:string}) => {
   return (
-    <svg className='shrink-0 mb-2 hover:animate-spin' xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width={size} height={size}>
+    <svg className={cn('shrink-0 mb-2 hover:animate-spin', className)} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width={size} height={size}>
   <defs>
     <g id="arm" className='fill-primary' >
       <rect x="485" y="150" width="30" height="350" />

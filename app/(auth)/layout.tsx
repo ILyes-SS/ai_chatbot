@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import { Geist } from 'next/font/google';
 import { Metadata } from 'next';
 import "../globals.css";
+import Sea from "../components/Sea";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -15,7 +16,8 @@ const AuthLayout = ({children}: {children: ReactNode}) => {
   return (
         <html lang="en" className={cn("font-sans", geist.variable)}>
           <body className="antialiased">
-            {children}
+            <Sea className="fixed inset-x-0 bottom-0 h-[60vh]" />
+            <div className="relative">{children}</div>
           </body>
         </html>
   )

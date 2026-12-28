@@ -4,7 +4,7 @@ import { lazy, Suspense, useState, useEffect } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage, type FileUIPart } from "ai";
 import { usePathname } from "next/navigation";
-import { MessageSquare, Loader2, PaperclipIcon, ChevronDown, BrainIcon, GlobeIcon, RefreshCcw, Copy, Check } from "lucide-react";
+import { PaperclipIcon, ChevronDown, BrainIcon, GlobeIcon, RefreshCcw, Copy, Check } from "lucide-react";
 import {
   ModelSelector,
   ModelSelectorContent,
@@ -69,6 +69,7 @@ import { Button } from "@/components/ui/button";
 import { takeChat, useBoot } from "@/app/stores/boot";
 import { useConversations } from "@/app/stores/conversations-store";
 import { useProjects } from "@/app/stores/projects-store";
+import Logo from "@/app/components/Logo";
 import ChatHeader from "@/app/components/ChatHeader";
 import { useToast } from "@/app/stores/toast";
 import type { Conversation as ConversationType, SourceItem } from "@/types";
@@ -164,6 +165,11 @@ function Chat({ chatId }: { chatId: string }) {
     }
   });
 
+  const lastMessage = messages[messages.length - 1];
+  // From sending until the first words of the reply arrive.
+  const waiting = status === "submitted" ||
+    (status === "streaming" && !lastMessage?.parts.some((p) => p.type === "text" && p.text));
+
   const [input, setInput] = useState("");
   // A chat created in this tab is empty, so there is nothing to load.
   const isNew = whenCreated(chatId) !== undefined && !openedChats.has(chatId);
@@ -246,7 +252,7 @@ function Chat({ chatId }: { chatId: string }) {
   if (loading) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
+        <div className="animate-[spin_2.5s_linear_infinite] motion-reduce:animate-none"><Logo size={48} className="mb-0" /></div>
       </div>
     );
   }
@@ -293,12 +299,13 @@ function Chat({ chatId }: { chatId: string }) {
             <ConversationContent className="px-4 py-6 md:px-8 ">
               {messages.length === 0 ? (
                 <ConversationEmptyState
-                  icon={<MessageSquare className="size-12 text-muted-foreground/60" />}
+                  icon={<img src="/art/bottle.svg" alt="" width={234} height={171} className="max-sm:w-44" />}
                   title="Start a new conversation"
                   description="Type a message below to begin chatting with Gemini"
                 />
               ) : (
-                messages.map((message) => (
+                // The boat below stands in for a reply that has no words yet.
+                (waiting && lastMessage?.role === "assistant" ? messages.slice(0, -1) : messages).map((message) => (
                   <Message from={message.role} key={message.id}>
                     {message.role === "assistant" && (
                       (() => {
@@ -383,6 +390,11 @@ function Chat({ chatId }: { chatId: string }) {
                     )}
                   </Message>
                 ))
+              )}
+              {waiting && (
+                <div role="status" aria-label="SailorAI is thinking">
+                  <img src="/art/sailing.svg" alt="" width={96} height={44} />
+                </div>
               )}
             </ConversationContent>
             <ConversationScrollButton className="bg-primary text-white" />

@@ -43,7 +43,7 @@ export default function SignUpPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface p-4">
+      <div className="min-h-screen flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-5 sm:p-8 shadow-xl">
           <h1 className="text-2xl font-bold text-on-surface">Check your email</h1>
           <p className="mt-2 text-sm text-on-surface-variant">
@@ -62,7 +62,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="max-h-screen flex items-center justify-center bg-surface p-4">
+    <div className="max-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-transparent p-8 shadow-xl">
         <h1 className="text-2xl font-bold text-on-surface">Create account</h1>
         <p className="mt-1 text-sm text-on-surface-variant">Get started with AI Chatbot</p>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 190"><style>
+.k{animation:k 4s ease-in-out infinite alternate;transform-origin:130px 130px}@keyframes k{from{transform:translateY(5px) rotate(-6deg)}to{transform:translateY(-6px) rotate(4deg)}}
+.l{stroke-dasharray:44;animation:l 6s ease-in-out infinite}.l2{animation-delay:.35s}.l3{animation-delay:.7s}@keyframes l{0%{stroke-dashoffset:44}25%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:44}}
+.v{animation:v 5s linear infinite}.v2{animation-duration:8s}@keyframes v{to{transform:translateX(-80px)}}
+.t{animation:t 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.t2{animation-delay:1.4s}@keyframes t{0%,100%{transform:scale(0)}50%{transform:scale(1)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><clipPath id="c"><ellipse cx="130" cy="150" rx="118" ry="38"/><path d="M12 0H248V150H12Z"/></clipPath></defs>
+<g clip-path="url(#c)"><path class="v v2" d="M-20 132q20 -12 40 0t40 0q20 -12 40 0t40 0q20 -12 40 0t40 0q20 -12 40 0t40 0q20 -12 40 0t40 0V190H-20Z" fill="#a6dfe4"/>
+<g class="k"><g transform="rotate(-24 130 104)"><path d="M58 78H150C164 78 168 92 182 92H206V118H182C168 118 164 132 150 132H58C46 132 40 122 40 105S46 78 58 78Z" fill="#dff6f7" fill-opacity=".85" stroke="#28676d" stroke-width="4" stroke-linejoin="round"/>
+<path d="M206 94h16v22h-16z" fill="#d9a566" stroke="#0f3d42" stroke-width="3" stroke-linejoin="round"/><path d="M200 90v30" stroke="#28676d" stroke-width="6" stroke-linecap="round"/>
+<path d="M70 88H142V122H70Z" fill="#fff6df" stroke="#d9a566" stroke-width="2.500"/><path d="M70 88c-9 0-9 34 0 34c7 0 7-34 0-34z" fill="#f3dfb2" stroke="#d9a566" stroke-width="2.500"/>
+<g fill="none" stroke="#28676d" stroke-width="3" stroke-linecap="round"><path class="l" d="M86 97H128"/><path class="l l2" d="M86 105H130"/><path class="l l3" d="M86 113H114"/></g>
+<path d="M56 86H120" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/></g></g>
+<path class="v" d="M-20 146q20 -14 40 0t40 0q20 -14 40 0t40 0q20 -14 40 0t40 0q20 -14 40 0t40 0q20 -14 40 0t40 0V190H-20Z" fill="#5fa9af"/><path class="v" d="M-20 146q20 -14 40 0t40 0q20 -14 40 0t40 0q20 -14 40 0t40 0q20 -14 40 0t40 0q20 -14 40 0t40 0" fill="none" stroke="#b5e4e7" stroke-width="3"/></g>
+<path class="t" d="M212 26c2 10 4 12 14 14c-10 2-12 4-14 14c-2-10-4-12-14-14c10-2 12-4 14-14z" fill="#e9b44c"/><path class="t t2" d="M42 34c1.500 7 3 8.500 10 10c-7 1.500-8.500 3-10 10c-1.500-7-3-8.500-10-10c7-1.500 8.500-3 10-10z" fill="#e8795a"/></svg>
