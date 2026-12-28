@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import "../globals.css";
 import Sidebar from "../components/Sidebar";
-import { getConversations } from "@/actions/conversations";
-import { getProjects } from "@/actions/projects";
 import {  Carattere, Lato } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { Providers } from "../stores/providers";
+import { BOOT_SCRIPT } from "../stores/boot-script";
 import SidebarLayout from "../components/SidebarLayout";
 
 const lato = Lato({subsets:['latin'],weight:['400'], variable: "--font-lato"});
@@ -15,22 +14,16 @@ export const metadata: Metadata = {
   description: "A high-fidelity AI chatbot powered by Gemini",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [convRes, projRes] = await Promise.all([
-    getConversations(),
-    getProjects()
-  ]);
-  const conversations = convRes.success && Array.isArray(convRes.data) ? convRes.data : [];
-  const projects = projRes.success && Array.isArray(projRes.data) ? projRes.data : [];
-
   return (
     <html lang="en" className={cn("font-carattere", carattere.variable,"font-lato", lato.variable)}>
       <body className="antialiased">
-        <Providers initialConversations={conversations} initialProjects={projects}>
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        <Providers>
           <SidebarLayout sidebar={<Sidebar />}>
             {children}
           </SidebarLayout>

@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSession } from "@/lib/auth-client";
+import { useBoot } from "@/app/stores/boot";
 import Link from "next/link";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useConversations } from "@/app/stores/conversations-store";
-import { useProjects } from "@/app/stores/projects-store";
 import SearchModal from "./SearchModal";
 import ConversationItem from "./ConversationItem";
 import Logo from "./Logo";
@@ -25,16 +24,14 @@ export default function Sidebar() {
 
   const expanded = hoverExpanded || isMobile;
 
-  const [isCreating, setIsCreating] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [anyDropdownOpen, setAnyDropdownOpen] = useState(false);
-  const { data: session } = useSession();
+  const { boot } = useBoot();
+  const user = boot?.user;
   const router = useRouter();
-  const params = useParams();
-  const chatId = params.chatId;
+  const chatId = usePathname().split("/chats/")[1];
 
   const { conversations, optimisticAddConversation } = useConversations();
-  const { projects } = useProjects();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -48,25 +45,19 @@ export default function Sidebar() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleNewChat = async () => {
-    if (isCreating) return;
-    setIsCreating(true);
-    try {
-      const realId = await optimisticAddConversation({ title: "New Chat" });
-      if (realId) {
-        router.push(`/chats/${realId}`);
-      }
-    } finally {
-      setIsCreating(false);
-    }
+  // Load the chat page's code ahead of time, so opening a chat does not wait for it.
+  useEffect(() => router.prefetch("/chats/view"), [router]);
+
+  const handleNewChat = () => {
+    router.push(`/chats/${optimisticAddConversation({ title: "New Chat" })}`);
   };
 
   const pinned = conversations.filter((c) => c.pinned);
   const recent = conversations.filter((c) => !c.pinned);
 
   const userInitial =
-    session?.user?.name?.charAt(0).toUpperCase() ??
-    session?.user?.email?.charAt(0).toUpperCase() ??
+    user?.name?.charAt(0).toUpperCase() ??
+    user?.email?.charAt(0).toUpperCase() ??
     "?";
 
   return (
@@ -84,7 +75,6 @@ export default function Sidebar() {
         <Logo/>
         <button
           onClick={handleNewChat}
-          disabled={isCreating}
           className="flex justify-center items-center gap-2.5 w-full px-4 py-3 rounded-full bg-primary text-primary-foreground text-sm font-semibold cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
           title="New Chat"
         >
@@ -210,7 +200,7 @@ export default function Sidebar() {
           </section>
         )}
 
-        {conversations.length === 0 && (
+        {boot && conversations.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-6 px-3 text-on-surface-variant/80">
             <svg
               width="20"
@@ -232,16 +222,20 @@ export default function Sidebar() {
       </nav>
 
       {/* ── Bottom: user avatar ── */}
-      {session?.user && !session.user.isAnonymous ? (
+      {!boot ? (
+        <div className="p-3 pb-4 shrink-0">
+          <div className="w-9 h-9 rounded-full bg-surface-container" />
+        </div>
+      ) : user ? (
         <div className="flex items-center gap-2.5 p-3 pb-4 border-t border-transparent shrink-0 overflow-hidden whitespace-nowrap">
           <div
             className="shrink-0 flex items-center justify-center w-9 h-9 rounded-full bg-surface-container text-on-surface text-sm font-semibold overflow-hidden"
-            title={session.user.name ?? session.user.email}
+            title={user.name ?? user.email}
           >
-            {session.user.image ? (
+            {user.image ? (
               <img
-                src={session.user.image}
-                alt={session.user.name ?? "Avatar"}
+                src={user.image}
+                alt={user.name ?? "Avatar"}
                 className="w-full h-full object-cover rounded-full"
               />
             ) : (
@@ -251,10 +245,10 @@ export default function Sidebar() {
           {expanded && (
             <div className="flex flex-col overflow-hidden">
               <span className="text-[13px] font-medium text-on-surface overflow-hidden text-ellipsis">
-                {session.user.name ?? "User"}
+                {user.name ?? "User"}
               </span>
               <span className="text-[11px] text-on-surface-variant overflow-hidden text-ellipsis">
-                {session.user.email}
+                {user.email}
               </span>
             </div>
           )}

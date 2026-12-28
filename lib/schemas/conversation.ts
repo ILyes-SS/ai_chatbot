@@ -12,6 +12,8 @@ export type Message = UIMessage;
 
 // --- Create conversation ---
 export const createConversationSchema = z.object({
+  /** Chosen by the client, so it can open the chat before the server answers. */
+  id: z.string().regex(/^[0-9a-f]{24}$/),
   title: z.string().min(1, "Title is required").max(200),
   projectId: z.string().optional(),
 });

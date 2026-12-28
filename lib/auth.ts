@@ -1,15 +1,11 @@
-import { betterAuth } from "better-auth";
+import { betterAuth } from "better-auth/minimal";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
 import { anonymous } from "better-auth/plugins";
 import { redisStorage } from "@better-auth/redis-storage";
-import { clientPromise } from "./db";
+import { client, db } from "./db";
 import { sendEmail } from "./email";
 import { redis } from "./redis";
-
-const client = await clientPromise
-const db = client.db("ai_chatbot");
-
 
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),

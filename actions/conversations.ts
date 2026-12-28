@@ -1,7 +1,6 @@
 "use server";
 
 import { ObjectId, type WithId, type Document } from "mongodb";
-import { revalidatePath } from "next/cache";
 import { getDb, getAuthSession, getOrCreateUserId } from "@/lib/db-helpers";
 import {
   createConversationSchema,
@@ -49,6 +48,7 @@ export async function createConversation(data: CreateConversationData) {
     const now = new Date();
 
     const doc = {
+      _id: new ObjectId(parsed.data.id),
       userId,
       title: parsed.data.title,
       projectId: parsed.data.projectId
@@ -62,8 +62,6 @@ export async function createConversation(data: CreateConversationData) {
 
     const result = await db.collection(COLLECTION).insertOne(doc);
 
-    revalidatePath("/");
-
     return {
       success: true as const,
       data: {
@@ -76,55 +74,6 @@ export async function createConversation(data: CreateConversationData) {
     return {
       success: false as const,
       error: error instanceof Error ? error.message : "Failed to create conversation",
-    };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Read — all for current user
-// ---------------------------------------------------------------------------
-export async function getConversations() {
-  try {
-    const session = await getAuthSession();
-    const db = await getDb();
-
-    const conversations = await db
-      .collection(COLLECTION)
-      .find({ userId: session.user.id })
-      .sort({ pinned: -1, updatedAt: -1 })
-      .toArray();
-
-    return { success: true as const, data: conversations.map(serialize) };
-  } catch (error) {
-    return {
-      success: false as const,
-      error: error instanceof Error ? error.message : "Failed to fetch conversations",
-    };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Read — all for a specific project
-// ---------------------------------------------------------------------------
-export async function getConversationsByProjectId(projectId: string) {
-  try {
-    const session = await getAuthSession();
-    const db = await getDb();
-
-    const conversations = await db
-      .collection(COLLECTION)
-      .find({ 
-        userId: session.user.id,
-        projectId: new ObjectId(projectId)
-      })
-      .sort({ pinned: -1, updatedAt: -1 })
-      .toArray();
-
-    return { success: true as const, data: conversations.map(serialize) };
-  } catch (error) {
-    return {
-      success: false as const,
-      error: error instanceof Error ? error.message : "Failed to fetch conversations",
     };
   }
 }
@@ -208,8 +157,6 @@ export async function updateConversation(
       return { success: false as const, error: "Conversation not found" };
     }
 
-    revalidatePath("/");
-
     return { success: true as const };
   } catch (error) {
     return {
@@ -234,8 +181,6 @@ export async function deleteConversation(id: string) {
     if (result.deletedCount === 0) {
       return { success: false as const, error: "Conversation not found" };
     }
-
-    revalidatePath("/");
 
     return { success: true as const };
   } catch (error) {

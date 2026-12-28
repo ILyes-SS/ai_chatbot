@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useConversations } from "@/app/stores/conversations-store";
+import { preloadChat } from "@/app/stores/boot";
 import ChatActionsMenu from "./ChatActionsMenu";
 
 import type { Conversation } from "@/types";
@@ -74,6 +75,7 @@ export default function ConversationItem({ conversation, expanded, isActive, onD
         </div>
       ) : (
         <Link
+          onPointerEnter={() => preloadChat(conversation._id)}
           href={`/chats/${conversation._id}`}
           className={`flex items-center gap-2.5 px-3 py-2 rounded-lg no-underline text-[13px] transition-colors whitespace-nowrap overflow-hidden ${
             isActive && expanded 
