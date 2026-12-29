@@ -12,12 +12,16 @@ export default function Home() {
   const { boot } = useBoot();
 
 
+  // The page is built ahead of time, so only the browser knows the hour.
+  const hour = boot ? new Date().getHours() : 0;
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
   const handleNewChat = () => {
     router.push(`/chats/${optimisticAddConversation({ title: "New Chat" })}`);
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center bg-surface">
+    <div className="min-h-dvh flex flex-col items-center bg-surface">
       <div className="relative z-10 flex-1 flex items-center justify-center w-full p-4 pt-16 md:pt-4">
       <div className="w-full sm:w-[80%] md:w-[60%] flex flex-col gap-1  p-4 sm:p-8 ">
         <div className="flex items-center justify-start gap-2">
@@ -26,7 +30,7 @@ export default function Home() {
         </div>
         <div className="flex items-center gap-2 ">
           <p className="text-xl max-sm:text-lg  text-on-surface-variant">
-           Good Morning, <span className="text-3xl font-carattere max-sm:text-xl font-bold text-on-surface-variant">{boot ? (boot.user?.name.split('@')[0] ?? "Guest") : "\u00a0"}</span>
+           {greeting}, <span className="text-3xl font-carattere max-sm:text-xl font-bold text-on-surface-variant">{boot ? (boot.user?.name.split('@')[0] ?? "Guest") : "\u00a0"}</span>
           </p>
         </div>
         <div className="flex items-center gap-2 mt-2 mb-3">

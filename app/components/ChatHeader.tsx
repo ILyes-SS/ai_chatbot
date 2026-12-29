@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Share, Check, Copy } from "lucide-react";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
+import { Share } from "lucide-react";
 import { useConversations } from "@/app/stores/conversations-store";
 import { useRouter } from "next/navigation";
 import ChatActionsMenu from "./ChatActionsMenu";
 import { Button } from "@/components/ui/button";
 import type { Conversation } from "@/types";
+
+const ShareChatModal = lazy(() => import("./ShareChatModal"));
 
 interface ChatHeaderProps {
   conversation: Conversation;
@@ -22,7 +24,7 @@ export default function ChatHeader({ conversation: initialConversation }: ChatHe
   const liveConversation = conversations.find(c => c._id === initialConversation?._id) || initialConversation;
   
   const [renameValue, setRenameValue] = useState(liveConversation?.title || "");
-  const [shared, setShared] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -64,12 +66,6 @@ export default function ChatHeader({ conversation: initialConversation }: ChatHe
     }
   };
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setShared(true);
-    setTimeout(() => setShared(false), 2000);
-  };
-
   return (
     <div className="flex items-center justify-between px-4 pl-12 md:pl-4 py-3 border-b border-border/40 bg-background/50 sticky top-0 z-10">
       <div className="w-fit min-w-0 max-w-md">
@@ -98,12 +94,17 @@ export default function ChatHeader({ conversation: initialConversation }: ChatHe
         <Button
           variant="ghost"
           size="icon"
-          onClick={handleShare}
+          onClick={() => setSharing(true)}
           className="text-muted-foreground hover:text-foreground"
           title="Share chat"
         >
-          {shared ? <Check className="size-4 text-green-500" /> : <Share className="size-4" />}
+          <Share className="size-4" />
         </Button>
+        {sharing && (
+          <Suspense>
+            <ShareChatModal chatId={liveConversation._id} onClose={() => setSharing(false)} />
+          </Suspense>
+        )}
 
         <ChatActionsMenu  
           conversation={liveConversation}

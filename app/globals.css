@@ -2,6 +2,11 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@source "../node_modules/streamdown/dist/*.js";
+@source "../node_modules/@streamdown/code/dist/*.js";
+@source "../node_modules/@streamdown/math/dist/*.js";
+@source "../node_modules/@streamdown/mermaid/dist/*.js";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -85,6 +90,33 @@
   --background: var(--surface);
   --foreground: var(--on-surface);
   --radius: 0.5rem; /* xl radiuses to soften tone */
+}
+
+/* The same sea at night */
+.dark {
+  color-scheme: dark;
+
+  --surface: #081a1c;
+  --surface-container-lowest: #10282b;
+  --surface-container-low: #0d2225;
+  --surface-container: #17363a;
+  --surface-container-high: #1f464b;
+  --surface-container-highest: #28575d;
+  --surface-variant: #17363a;
+
+  --on-surface: #def5f5;
+  --on-surface-variant: #9cc0c4;
+
+  --primary: #7fcfd7;
+  --primary-foreground: #04282c;
+  --primary-container: #1c4a50;
+  --on-primary-container: #d3f4f6;
+
+  --secondary: #a3c9cd;
+  --secondary-container: #1f464b;
+  --on-secondary-container: #c1e7eb;
+
+  --outline-variant: #3f4a4b;
 }
 
 @layer base {

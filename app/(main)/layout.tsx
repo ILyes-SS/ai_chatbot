@@ -20,7 +20,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("font-carattere", carattere.variable,"font-lato", lato.variable)}>
+    <html lang="en" suppressHydrationWarning className={cn("font-carattere", carattere.variable,"font-lato", lato.variable)}>
       <body className="antialiased">
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <Providers>
