@@ -6,10 +6,12 @@ import {
   Star,
   Pencil,
   FolderInput,
+  Download,
   Trash2,
 } from "lucide-react";
 import { useConversations } from "@/app/stores/conversations-store";
 import { useProjects } from "@/app/stores/projects-store";
+import { useToast } from "@/app/stores/toast";
 import MoveChatModal from "./MoveChatModal";
 import DeleteChatModal from "./DeleteChatModal";
 import {
@@ -47,6 +49,28 @@ export default function ChatActionsMenu({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const { optimisticUpdateConversation, optimisticDeleteConversation } = useConversations();
   const { projects } = useProjects();
+  const { showToast } = useToast();
+
+  const handleDownload = async () => {
+    try {
+      const res = await fetch(`/api/chats/${conversation._id}`);
+      if (!res.ok) throw new Error();
+      const { title, messages = [] }: Conversation = await res.json();
+      if (messages.length === 0) return showToast("This chat has no messages yet.", "error");
+
+      const { messagesToMarkdown } = await import("@/components/ai-elements/conversation");
+      const url = URL.createObjectURL(
+        new Blob([`# ${title}\n\n${messagesToMarkdown(messages)}\n`], { type: "text/markdown" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${title.replace(/[\\/:*?"<>|]/g, "-")}.md`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      showToast("Failed to download this chat.", "error");
+    }
+  };
 
   const handleTogglePin = () => {
     // Optimistic: conversation moves between Pinned/Recent instantly
@@ -85,10 +109,14 @@ export default function ChatActionsMenu({
             <FolderInput className="mr-2 size-4" />
             {conversation.projectId ? "Change project" : "Add to project"}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={handleDownload}>
+            <Download className="mr-2 size-4" />
+            Download
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => setShowDeleteModal(true)}
-            className=" text-red-600 focus:text-red-500 focus:bg-red-200"
+            className=" text-red-600 focus:text-red-500 focus:bg-red-500/15"
           >
             <Trash2 className="mr-2 size-4" />
             Delete

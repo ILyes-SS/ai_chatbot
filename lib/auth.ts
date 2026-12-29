@@ -60,6 +60,7 @@ export const auth = betterAuth({
         await Promise.all([
           db.collection("conversation").updateMany(from, to),
           db.collection("project").updateMany(from, to),
+          db.collection("share").updateMany(from, to),
         ]);
       },
     }),

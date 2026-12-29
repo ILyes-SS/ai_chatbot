@@ -56,7 +56,7 @@ export default function ProjectActionsMenu({ project }: ProjectActionsMenuProps)
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => setShowDeleteModal(true)}
-            className="text-red-500 hover:bg-red-200 hover:text-red-400 focus:bg-red-200 focus:text-red-400 cursor-pointer"
+            className="text-red-500 hover:bg-red-500/15 hover:text-red-400 focus:bg-red-500/15 focus:text-red-400 cursor-pointer"
           >
             <Trash2 className="mr-2 size-4" />
             Delete Project

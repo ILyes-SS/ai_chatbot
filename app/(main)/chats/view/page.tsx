@@ -1,10 +1,10 @@
 "use client";
 
-import { lazy, Suspense, useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage, type FileUIPart } from "ai";
 import { usePathname } from "next/navigation";
-import { PaperclipIcon, ChevronDown, BrainIcon, GlobeIcon, RefreshCcw, Copy, Check } from "lucide-react";
+import { PaperclipIcon, ChevronDown, BrainIcon, GlobeIcon } from "lucide-react";
 import {
   ModelSelector,
   ModelSelectorContent,
@@ -23,12 +23,6 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import {
-  Message,
-  MessageContent,
-  MessageActions,
-  MessageAction,
-} from "@/components/ai-elements/message";
 import {
   PromptInput,
   type PromptInputMessage,
@@ -51,12 +45,6 @@ import {
   AttachmentRemove,
 } from "@/components/ai-elements/attachments";
 import {
-  Sources,
-  SourcesTrigger,
-  SourcesContent,
-  Source,
-} from "@/components/ai-elements/sources";
-import {
   Suggestions,
   Suggestion,
 } from "@/components/ai-elements/suggestion";
@@ -71,22 +59,11 @@ import { useConversations } from "@/app/stores/conversations-store";
 import { useProjects } from "@/app/stores/projects-store";
 import Logo from "@/app/components/Logo";
 import ChatHeader from "@/app/components/ChatHeader";
+import ChatMessage, { loadMarkdown } from "@/app/components/ChatMessage";
 import { useToast } from "@/app/stores/toast";
-import type { Conversation as ConversationType, SourceItem } from "@/types";
+import type { Conversation as ConversationType } from "@/types";
 
 import { usePromptInputAttachments } from "@/components/ai-elements/prompt-input";
-
-// The markdown renderer is most of this page's code, so it loads after the page is usable.
-const loadMarkdown = () => import("@/components/ai-elements/message-response");
-const Markdown = lazy(loadMarkdown);
-
-function MessageResponse({ children }: { children: string }) {
-  return (
-    <Suspense fallback={<div className="whitespace-pre-wrap">{children}</div>}>
-      <Markdown>{children}</Markdown>
-    </Suspense>
-  );
-}
 
 function AttachmentsDisplay() {
   const { files, remove } = usePromptInputAttachments();
@@ -100,23 +77,6 @@ function AttachmentsDisplay() {
         </Attachment>
       ))}
     </Attachments>
-  );
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  return (
-    <MessageAction
-      tooltip={copied ? "Copied!" : "Copy message"}
-      onClick={() => {
-        navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }}
-    >
-      {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4" />}
-    </MessageAction>
   );
 }
 
@@ -151,10 +111,13 @@ function Chat({ chatId }: { chatId: string }) {
   const [useWebSearch, setUseWebSearch] = useState(false);
   const { showToast } = useToast();
 
-  const { messages, setMessages, status, sendMessage, regenerate } = useChat({
+  const { messages, setMessages, status, sendMessage, regenerate, stop } = useChat({
+    // Draw at most 20 times a second, however fast the words arrive.
+    experimental_throttle: 50,
     transport: new DefaultChatTransport({ api: "/api/chat" }),
-    onFinish: () => {
-      refresh();
+    onFinish: ({ isAbort }) => {
+      // After a stop, the server still has to save the chat and its title.
+      setTimeout(refresh, isAbort ? 1500 : 0);
     },
     onError: (error) => {
       if (error.message?.toLowerCase().includes("quota") || error.message?.includes("429")) {
@@ -166,6 +129,7 @@ function Chat({ chatId }: { chatId: string }) {
   });
 
   const lastMessage = messages[messages.length - 1];
+  const busy = status === "submitted" || status === "streaming";
   // From sending until the first words of the reply arrive.
   const waiting = status === "submitted" ||
     (status === "streaming" && !lastMessage?.parts.some((p) => p.type === "text" && p.text));
@@ -177,6 +141,21 @@ function Chat({ chatId }: { chatId: string }) {
   const [loadedConversation, setLoadedConversation] = useState<ConversationType | null>(null);
   const conversation = conversations.find((c) => c._id === chatId) ?? loadedConversation;
   const { projects } = useProjects();
+  const projectContext = conversation?.projectId
+    ? projects.find((p) => p._id === conversation.projectId)?.context
+    : undefined;
+
+  const handleRegenerate = useCallback(() => {
+    regenerate({ body: { chatId, model, useThinking, useWebSearch, projectContext } });
+  }, [regenerate, chatId, model, useThinking, useWebSearch, projectContext]);
+
+  const handleEdit = useCallback((messageId: string, text: string, files: FileUIPart[]) => {
+    openedChats.add(chatId);
+    sendMessage(
+      { text, files, messageId },
+      { body: { chatId, model, useThinking, useWebSearch, projectContext } },
+    );
+  }, [sendMessage, chatId, model, useThinking, useWebSearch, projectContext]);
 
   useEffect(() => {
     void loadMarkdown();
@@ -227,23 +206,13 @@ function Chat({ chatId }: { chatId: string }) {
       
       const validFiles = filesToAttach.filter(Boolean);
 
-      const activeProject = conversation?.projectId 
-        ? projects.find((p) => p._id === conversation.projectId) 
-        : null;
-
       openedChats.add(chatId);
       await whenCreated(chatId);
       sendMessage({
         text: message.text || "",
         files: validFiles as FileUIPart[],
       }, {
-        body: { 
-          chatId, 
-          model, 
-          useThinking, 
-          useWebSearch,
-          projectContext: activeProject?.context
-        }
+        body: { chatId, model, useThinking, useWebSearch, projectContext }
       });
       setInput("");
     }
@@ -306,89 +275,13 @@ function Chat({ chatId }: { chatId: string }) {
               ) : (
                 // The boat below stands in for a reply that has no words yet.
                 (waiting && lastMessage?.role === "assistant" ? messages.slice(0, -1) : messages).map((message) => (
-                  <Message from={message.role} key={message.id}>
-                    {message.role === "assistant" && (
-                      (() => {
-                        const metadata = message.metadata as Record<string, unknown> | undefined;
-                        const metadataSources = (Array.isArray(metadata?.sources) ? metadata.sources : []) as SourceItem[];
-                        const partSources = (message.parts?.filter(p => 
-                            p.type === "source-url" || 
-                            p.type === "source-document"
-                          ) ?? []) as SourceItem[];
-                        const sources: SourceItem[] = [...metadataSources, ...partSources];
-                        if (sources.length === 0) return null;
-                        return (
-                          <Sources className="mt-2 px-4">
-                            <SourcesTrigger count={sources.length} />
-                            <SourcesContent>
-                              {sources.map((source, idx) => (
-                                <Source 
-                                  key={idx} 
-                                  href={source.url || source.uri || ""} 
-                                  title={source.title || source.url || source.uri || "Source"} 
-                                />
-                              ))}
-                            </SourcesContent>
-                          </Sources>
-                        );
-                      })()
-                    )}
-                    <MessageContent>
-                      {message.parts?.map((part, i) => {
-                        const key = `${message.id}-part-${i}`;
-                        if (part.type === "text") {
-                          return (
-                            <MessageResponse key={key}>
-                              {part.text}
-                            </MessageResponse>
-                          );
-                        }
-                        if (part.type === "file") {
-                          const isImage = part.mediaType?.startsWith('image/');
-                          const url = part.url;
-                          
-                          if (isImage) {
-                            return (
-                              <div key={key} className="mb-2 max-w-[240px]">
-                                <img src={url} alt="Attachment" className="rounded-lg border border-border/50 object-cover w-full h-auto" />
-                              </div>
-                            );
-                          } else {
-                            return (
-                              <div key={key} className="mb-2 max-w-[240px] flex items-center gap-2 p-2 rounded-lg border border-border/50 bg-muted/50 text-xs text-muted-foreground">
-                                <PaperclipIcon className="size-4 shrink-0" />
-                                <span className="truncate">{part.filename || "Attachment"}</span>
-                              </div>
-                            );
-                          }
-                        }
-                        return null;
-                      }) || (
-                        // Fallback: extract text content from parts
-                        <MessageResponse key={`${message.id}-fallback`}>
-                          {message.parts?.filter((p): p is { type: 'text'; text: string } => p.type === 'text').map(p => p.text).join('\n') || ""}
-                        </MessageResponse>
-                      )}
-                    </MessageContent>
-                    {message.role === "assistant" && status !== "streaming" && (
-                      <MessageActions className="mt-2 px-1">
-                        <CopyButton 
-                          text={
-                            message.parts?.map(p => p.type === "text" ? p.text : "").join("\n") 
-                            || ""
-                          } 
-                        />
-                        {messages[messages.length - 1].id === message.id && (
-                          <MessageAction 
-                            tooltip="Regenerate response" 
-                            onClick={() => regenerate({ body: { chatId, model, useThinking, useWebSearch } })}
-                          >
-                            <RefreshCcw className="size-4" />
-                          </MessageAction>
-                        )}
-                      </MessageActions>
-                    )}
-                  </Message>
+                  <ChatMessage
+                    key={message.id}
+                    message={message}
+                    showActions={!(busy && message === lastMessage)}
+                    onEdit={busy ? undefined : handleEdit}
+                    onRegenerate={!busy && message === lastMessage && message.role === "assistant" ? handleRegenerate : undefined}
+                  />
                 ))
               )}
               {waiting && (
@@ -397,7 +290,7 @@ function Chat({ chatId }: { chatId: string }) {
                 </div>
               )}
             </ConversationContent>
-            <ConversationScrollButton className="bg-primary text-white" />
+            <ConversationScrollButton className="bg-primary text-primary-foreground" />
           </Conversation>
         </div>
 
@@ -422,6 +315,8 @@ function Chat({ chatId }: { chatId: string }) {
               value={input}
               placeholder="Ask me anything..."
               onChange={(e) => setInput(e.currentTarget.value)}
+              // Keep the draft while a reply is being written.
+              onKeyDown={(e) => { if (busy && e.key === "Enter" && !e.shiftKey) e.preventDefault(); }}
               className="resize-none font-medium"
             />
           </PromptInputBody>
@@ -465,7 +360,8 @@ function Chat({ chatId }: { chatId: string }) {
             </PromptInputTools>
 
             <PromptInputSubmit
-              status={status === "streaming" ? "streaming" : "ready"}
+              status={busy ? "streaming" : "ready"}
+              onStop={stop}
               className="hover:bg-muted hover:text-foreground font-bold transition-all shadow-none size-8 p-0 flex items-center justify-center rounded-full"
             />
           </PromptInputFooter>

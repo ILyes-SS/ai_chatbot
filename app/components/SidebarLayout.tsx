@@ -21,7 +21,7 @@ export default function SidebarLayout({
   }, [pathname]);
 
   return (
-    <div className="flex h-screen overflow-hidden w-full">
+    <div className="flex h-dvh overflow-hidden w-full">
       {/* Sidebar Container */}
       <div className={`
         fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 md:relative md:translate-x-0

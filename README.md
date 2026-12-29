@@ -12,6 +12,10 @@ A powerful, modern AI chatbot platform built with Next.js 16, React 19, and the 
 - **Rich Chat Experience**: 
   - Markdown, code syntax highlighting, and math equation rendering (via `streamdown`).
 
+- **Stop, Edit, Regenerate**: Stop a reply midway (what was written is kept), or edit a sent message and get a new answer.
+- **Public Links**: Share a read-only copy of a chat, update it, or turn the link off at any time.
+- **Read Aloud and Download**: Listen to a reply with the browser's own voice, or save a chat as Markdown.
+- **Dark Mode**: Switch from the sidebar. The choice is remembered on the device.
 - **Guest Access**: Visitors can chat without an account (20 messages per day). Their chats move to their account when they sign in.
 - **Authentication**: Secure user authentication powered by `better-auth` with Redis storage support. Supports Google and GitHub OAuth, plus email verification via Nodemailer.
 - **Optimistic UI**: Snappy, responsive interface with optimistic updates for chat renaming and deletions.

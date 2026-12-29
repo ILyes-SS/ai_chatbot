@@ -10,6 +10,7 @@ import ConversationItem from "./ConversationItem";
 import Logo from "./Logo";
 import LogoutButton from "./LogoutButton";
 import { Button } from "@/components/ui/button";
+import { Moon, Sun } from "lucide-react";
 
 export default function Sidebar() {
   const [hoverExpanded, setExpanded] = useState(false);
@@ -52,6 +53,16 @@ export default function Sidebar() {
     router.push(`/chats/${optimisticAddConversation({ title: "New Chat" })}`);
   };
 
+  // The theme is a class on <html>, set before the first paint by the boot script.
+  const toggleTheme = () => {
+    const dark = document.documentElement.classList.toggle("dark");
+    try {
+      localStorage.setItem("theme", dark ? "dark" : "light");
+    } catch {
+      // Storage can be blocked. The theme then lasts until the page reloads.
+    }
+  };
+
   const pinned = conversations.filter((c) => c.pinned);
   const recent = conversations.filter((c) => !c.pinned);
 
@@ -66,7 +77,7 @@ export default function Sidebar() {
       onMouseLeave={() => {
         if (!anyDropdownOpen) setExpanded(false);
       }}
-      className={`relative flex flex-col h-screen bg-surface-container-low border-r border-transparent transition-[width,min-width] duration-200 ease-in-out overflow-hidden z-40 ${
+      className={`relative flex flex-col h-dvh bg-surface-container-low border-r border-transparent transition-[width,min-width] duration-200 ease-in-out overflow-hidden z-40 ${
         expanded ? "w-[260px] min-w-[260px]" : "w-[64px] min-w-[64px]"
       }`}
     >
@@ -141,6 +152,16 @@ export default function Sidebar() {
             </span>
           )}
         </Link>
+
+        <button
+          onClick={toggleTheme}
+          className="flex text-on-primary-container items-center gap-2.5 w-full px-3 py-2.5 rounded-xl bg-transparent text-sm font-medium cursor-pointer transition-colors hover:bg-surface-container/50 hover:text-on-surface whitespace-nowrap"
+          title="Switch theme"
+        >
+          <Moon className="size-5 shrink-0 dark:hidden" />
+          <Sun className="size-5 shrink-0 hidden dark:block" />
+          {expanded && <><span className="dark:hidden">Dark mode</span><span className="hidden dark:inline">Light mode</span></>}
+        </button>
       </div>
 
       {/* ── Middle: navigation lists ── */}

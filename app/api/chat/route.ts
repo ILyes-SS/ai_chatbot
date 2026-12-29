@@ -1,8 +1,10 @@
-import { streamText, generateText, type UIMessage, convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse } from "ai";
-import { updateConversation, getConversationById } from "@/actions/conversations";
+import { streamText, generateText, type UIMessage, convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId } from "ai";
+import { after } from "next/server";
+import { ObjectId } from "mongodb";
 import { createGoogleGenerativeAI, google } from "@ai-sdk/google";
 import type { SourceItem } from "@/types";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { redis } from "@/lib/redis";
 
 export const maxDuration = 30;
@@ -35,7 +37,8 @@ export async function POST(req: Request) {
 
   const { messages, chatId, model, useThinking, useWebSearch, projectContext }: { messages: UIMessage[]; chatId: string; model?: string; useThinking?: boolean; useWebSearch?: boolean; projectContext?: string } = await req.json();
   
-  const normalizedMessages = messages.map(msg => ({
+  // A reply stopped before its first word has nothing to send, and Gemini rejects empty messages.
+  const normalizedMessages = messages.filter(msg => msg.parts?.some(p => p.type === "text" || p.type === "file")).map(msg => ({
     ...msg,
     parts: msg.parts?.map(part => {
       if (part.type === "file" && typeof part.url === "string" && part.url.startsWith("data:")) {
@@ -78,62 +81,78 @@ export async function POST(req: Request) {
       })
     : undefined;
 
+  // Uses the session read above: once the browser hangs up, Next.js no longer allows reading headers.
+  const save = async (reply?: UIMessage) => {
+    try {
+      const mine = { _id: new ObjectId(chatId), userId: session.user.id };
+      const chat = await db.collection("conversation").findOne(mine, { projection: { title: 1, messages: 1 } });
+      if (!chat) return;
+
+      const lastUserMessage = messages[messages.length - 1];
+      const existingMessages = (chat.messages ?? []) as UIMessage[];
+      const userMsgIndex = existingMessages.findIndex((m) => m.id === lastUserMessage.id);
+      const newTitle = existingMessages.length === 0 && chat.title === "New Chat" ? await titlePromise : undefined;
+
+      await db.collection("conversation").updateOne(mine, {
+        $set: {
+          messages: [
+            // Regeneration/Edit: drop the old message and everything after it
+            ...(userMsgIndex === -1 ? existingMessages : existingMessages.slice(0, userMsgIndex)),
+            lastUserMessage,
+            ...(reply ? [reply] : []),
+          ],
+          updatedAt: new Date(),
+          ...(newTitle ? { title: newTitle.slice(0, 200) } : {}),
+        },
+      });
+    } catch (e) {
+      console.error("Failed to save conversation messages", e);
+    }
+  };
+
+  // Keeps the function alive until the chat is saved, also when the browser hangs up.
+  let settled = () => {};
+  const saved = new Promise<void>((resolve) => { settled = resolve; });
+  after(() => saved);
+
+  let partialText = "";
   const result = streamText({
     model: gateway(modelToUse),
     messages: await convertToModelMessages(normalizedMessages),
     system: systemPrompt,
     tools,
     providerOptions,
+    abortSignal: req.signal,
+    onChunk: ({ chunk }) => {
+      if (chunk.type === "text-delta") partialText += chunk.text;
+    },
     onFinish: async (event) => {
-      const lastUserMessage = messages[messages.length - 1];
-
-      try {
-        const providerMeta = event.providerMetadata as Record<string, Record<string, unknown>> | undefined;
-        const googleMeta = providerMeta?.google;
-        const groundingMetadata = googleMeta?.groundingMetadata;
-        
-        const modelMessage: UIMessage = { 
-          id: event.response.id,
-          role: "assistant", 
-          parts: event.response.messages.flatMap(m => m.content as UIMessage["parts"]),
-          metadata: {
-            groundingMetadata,
-            sources: (event.sources ?? []) as SourceItem[]
-          }
-        };
-
-        const existingConv = await getConversationById(chatId);
-        let mergedMessages: UIMessage[] = [lastUserMessage, modelMessage];
-        let newTitle: string | undefined = undefined;
-
-        if (existingConv.success && existingConv.data) {
-          const existingMessages = (existingConv.data.messages ?? []) as UIMessage[];
-          const userMsgIndex = existingMessages.findIndex((m) => m.id === lastUserMessage.id);
-          
-          if (userMsgIndex !== -1) {
-            // Regeneration/Edit: Truncate existing and append new
-            const msgs = [...existingMessages];
-            msgs.splice(userMsgIndex, msgs.length - userMsgIndex, lastUserMessage, modelMessage);
-            mergedMessages = msgs;
-          } else {
-            // Normal message: Append
-            mergedMessages = [...existingMessages, lastUserMessage, modelMessage];
-            
-            if (existingMessages.length === 0 && existingConv.data.title === "New Chat") {
-              newTitle = await titlePromise;
-            }
-          }
+      const providerMeta = event.providerMetadata as Record<string, Record<string, unknown>> | undefined;
+      await save({
+        id: event.response.id,
+        role: "assistant",
+        parts: event.response.messages.flatMap(m => m.content as UIMessage["parts"]),
+        metadata: {
+          groundingMetadata: providerMeta?.google?.groundingMetadata,
+          sources: (event.sources ?? []) as SourceItem[]
         }
-
-        await updateConversation(chatId, {
-          messages: mergedMessages,
-          ...(newTitle ? { title: newTitle } : {}),
-        }, { overwriteMessages: true });
-      } catch (e) {
-        console.error("Failed to save conversation messages", e);
-      }
+      });
+      settled();
+    },
+    // The user pressed stop or left: keep what was written so far.
+    onAbort: async () => {
+      await save(partialText
+        ? { id: generateId(), role: "assistant", parts: [{ type: "text", text: partialText }] }
+        : undefined);
+      settled();
+    },
+    onError: ({ error }) => {
+      console.error(error);
+      settled();
     },
   });
+  // Reads the reply to its end even if the browser is gone, so it always gets saved.
+  void result.consumeStream();
 
   return createUIMessageStreamResponse({
     stream: createUIMessageStream({

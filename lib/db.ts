@@ -38,4 +38,9 @@ for (const name of ["conversation", "project"]) {
     .catch((e) => console.error(`Failed to index ${name}`, e));
 }
 
+// One public link per chat.
+clientPromise
+  .then(() => db.collection("share").createIndex({ conversationId: 1 }, { unique: true }))
+  .catch((e) => console.error("Failed to index share", e));
+
 export { client, clientPromise, db };

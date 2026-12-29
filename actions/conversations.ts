@@ -1,6 +1,8 @@
 "use server";
 
-import { ObjectId, type WithId, type Document } from "mongodb";
+import { ObjectId, type Db, type WithId, type Document } from "mongodb";
+import type { UIMessage } from "ai";
+import { nanoid } from "nanoid";
 import { getDb, getAuthSession, getOrCreateUserId } from "@/lib/db-helpers";
 import {
   createConversationSchema,
@@ -8,9 +10,21 @@ import {
   type CreateConversationData,
   type UpdateConversationData,
 } from "@/lib/schemas/conversation";
+import { toPublicMessages } from "@/lib/share";
 import type { Conversation } from "@/types";
 
 const COLLECTION = "conversation";
+
+/** A public copy of a chat. `_id` is the secret in the link. */
+type Share = {
+  _id: string;
+  conversationId: ObjectId;
+  userId: string;
+  title: string;
+  messages: UIMessage[];
+  updatedAt: Date;
+};
+const shares = (db: Db) => db.collection<Share>("share");
 
 /**
  * Converts a MongoDB document to a plain object with all ObjectId fields
@@ -182,11 +196,62 @@ export async function deleteConversation(id: string) {
       return { success: false as const, error: "Conversation not found" };
     }
 
+    await shares(db).deleteOne({ conversationId: new ObjectId(id) });
+
     return { success: true as const };
   } catch (error) {
     return {
       success: false as const,
       error: error instanceof Error ? error.message : "Failed to delete conversation",
     };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Share — a read-only copy that anyone with the link can open
+// ---------------------------------------------------------------------------
+/** Returns the id of the chat's public link, or null if it is not shared. */
+export async function getShareId(id: string) {
+  const session = await getAuthSession();
+  const share = await shares(await getDb()).findOne(
+    { conversationId: new ObjectId(id), userId: session.user.id },
+    { projection: { _id: 1 } },
+  );
+  return share?._id ?? null;
+}
+
+/** Copies the chat as it is now, so later messages stay private. Sharing again updates the same link. */
+export async function shareConversation(id: string) {
+  try {
+    const conversation = await getConversationById(id);
+    if (!conversation.success) return conversation;
+    const { title, messages = [], userId } = conversation.data;
+    if (messages.length === 0) {
+      return { success: false as const, error: "Send a message before sharing this chat" };
+    }
+
+    const share = await shares(await getDb()).findOneAndUpdate(
+      { conversationId: new ObjectId(id), userId },
+      {
+        $set: { title, messages: toPublicMessages(messages), updatedAt: new Date() },
+        $setOnInsert: { _id: nanoid() },
+      },
+      { upsert: true, returnDocument: "after", projection: { _id: 1 } },
+    );
+    return { success: true as const, shareId: share!._id };
+  } catch (error) {
+    console.error("Failed to share conversation", error);
+    return { success: false as const, error: "Failed to share conversation" };
+  }
+}
+
+export async function unshareConversation(id: string) {
+  try {
+    const session = await getAuthSession();
+    await shares(await getDb()).deleteOne({ conversationId: new ObjectId(id), userId: session.user.id });
+    return { success: true as const };
+  } catch (error) {
+    console.error("Failed to stop sharing conversation", error);
+    return { success: false as const, error: "Failed to stop sharing" };
   }
 }
